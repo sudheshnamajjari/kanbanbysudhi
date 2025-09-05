@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Deals CRM – Kanban Dashboard</title>
+  <style>
+    :root{
+      --bg1:#0f1020; --bg2:#1b1c3a; --card:#111325cc; --muted:#9aa4b2; --text:#e6ebf3; --accent:#7c4dff; --accent2:#00e1ff; --win:#22c55e; --lost:#ef4444; --shadow: 0 10px 30px rgba(0,0,0,.4);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji";
+      color:var(--text);
+      background: radial-gradient(1200px 1200px at 10% -10%, #2a2f6b22, transparent 60%),
+                  radial-gradient(900px 900px at 110% 0%, #00e1ff1a, transparent 50%),
+                  linear-gradient(135deg, var(--bg1), var(--bg2));
+      overflow:hidden;
+    }
+    /* Shiny top bar */
+    header{
+      position:relative; backdrop-filter: blur(10px); background:linear-gradient(180deg, #ffffff1a, #ffffff08 40%, #00000033);
+      border-bottom:1px solid #ffffff22; box-shadow: var(--shadow);
+      padding:14px 22px; display:flex; align-items:center; gap:14px; z-index:4;
+    }
+    .shimmer{ position:relative; display:inline-block; }
+    .shimmer:after{ content:""; position:absolute; inset:0; background:linear-gradient(120deg, transparent, #ffffff55, transparent); transform: translateX(-120%);
+      animation: shine 3.5s infinite; border-radius:12px; }
+    @keyframes shine{ 0%{transform:translateX(-120%)} 60%{transform:translateX(120%)} 100%{transform:translateX(120%)} }
+
+    h1{margin:0; font-size:20px; letter-spacing:.3px; display:flex; align-items:center; gap:10px}
+    .badge{font-size:12px; padding:4px 8px; border-radius:999px; background:linear-gradient(90deg, var(--accent), var(--accent2)); color:white; box-shadow:0 0 20px #00e1ff33}
+
+    .controls{margin-left:auto; display:flex; gap:10px}
+    button, .btn{
+      border:none; color:white; padding:10px 14px; border-radius:12px; cursor:pointer; font-weight:600; letter-spacing:.2px;
+      background:linear-gradient(135deg, var(--accent), var(--accent2)); box-shadow:0 10px 20px #7c4dff33, inset 0 0 0 1px #ffffff22;
+      transition: transform .12s ease, box-shadow .2s ease; position:relative; overflow:hidden;
+    }
+    button:hover{ transform: translateY(-1px); box-shadow:0 14px 26px #7c4dff44, inset 0 0 0 1px #ffffff44; }
+    .btn-ghost{ background:#ffffff12; }
+    .btn-danger{ background: linear-gradient(135deg, #ef4444, #f97316); }
+
+    .toolbar{ display:flex; gap:10px; align-items:center }
+    .input{ background:#0b0d1a; border:1px solid #ffffff1f; color:var(--text); border-radius:12px; padding:10px 12px; outline:none; min-width:240px }
+
+    main{ position:relative; height: calc(100% - 64px); padding:20px; }
+
+    .board{ height:100%; display:grid; grid-template-columns: repeat(5, 1fr); gap:16px; align-items:start; overflow:auto; padding-bottom:60px }
+
+    .column{ background: #0b0d1a7a; border:1px solid #ffffff14; border-radius:16px; padding:12px; min-height: 70vh; box-shadow: var(--shadow); position:relative }
+    .column h2{ margin:2px 6px 10px; font-size:14px; text-transform:uppercase; letter-spacing:1.2px; color:#d6dfee; display:flex; align-items:center; justify-content:space-between }
+    .count{ font-size:12px; color:#aab5c6; background:#ffffff12; padding:3px 8px; border-radius:999px }
+
+    .dropzone{ min-height: 60vh; display:flex; flex-direction:column; gap:10px }
+    .dropzone.dragover{ outline:2px dashed #00e1ff; outline-offset: -8px; background:#00e1ff0f }
+
+    .card{ background: linear-gradient(180deg, #12142a, #0c0f22); border:1px solid #ffffff17; border-radius:14px; padding:12px; cursor:grab; box-shadow: 0 6px 12px #00000066; position:relative }
+    .card:active{ cursor:grabbing }
+    .card .title{ font-weight:700 }
+    .meta{ display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; color:#a9b4c7; font-size:12px }
+    .chip{ background:#ffffff12; padding:4px 8px; border-radius:999px; border:1px solid #ffffff17 }
+    .value{ background:linear-gradient(90deg, #22c55e, #16a34a); color:white }
+
+    .card .actions{ position:absolute; top:8px; right:8px; display:flex; gap:6px }
+    .icon-btn{ border:none; background:#ffffff12; color:#eaf2ff; padding:6px 8px; border-radius:8px; cursor:pointer }
+    .icon-btn:hover{ background:#ffffff22 }
+
+    /* Toasts */
+    .toasts{ position:fixed; top:16px; right:16px; display:flex; flex-direction:column; gap:10px; z-index:50 }
+    .toast{ background:#0b0d1aee; border:1px solid #ffffff2a; padding:12px 14px; border-radius:12px; box-shadow:var(--shadow); display:flex; align-items:center; gap:10px }
+    .toast.success{ border-color:#22c55e66 }
+    .toast.error{ border-color:#ef444466 }
+
+    /* Modal */
+    dialog{ border:none; background:#0b0d1af2; color:var(--text); border:1px solid #ffffff22; border-radius:16px; padding:0; width:min(560px, 92vw); box-shadow:var(--shadow) }
+    .modal{ padding:18px }
+    .modal header{ background:transparent; border-bottom:1px solid #ffffff12; box-shadow:none; padding:14px 18px }
+    form{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px }
+    form label{ font-size:12px; color:#aeb8ca }
+    form input, form select, form textarea{ width:100%; background:#050816; border:1px solid #ffffff1f; color:var(--text); border-radius:12px; padding:10px 12px; outline:none }
+    form textarea{ grid-column: span 2; min-height:80px; resize:vertical }
+    .modal .footer{ display:flex; justify-content:space-between; gap:10px; margin-top:14px }
+
+    /* Confetti canvas */
+    #fx{ position:fixed; inset:0; pointer-events:none; z-index:30 }
+
+    /* Shake for failure */
+    @keyframes shake{
+      0%,100%{transform:translateX(0)} 20%{transform:translateX(-6px)} 40%{transform:translateX(6px)} 60%{transform:translateX(-4px)} 80%{transform:translateX(4px)}
+    }
+    .shake{ animation: shake .36s ease both }
+
+    /* Mini stats footer */
+    .footerbar{ position:fixed; bottom:0; left:0; right:0; display:flex; gap:16px; align-items:center; padding:10px 16px; background:#070a14e6; border-top:1px solid #ffffff1a; backdrop-filter: blur(8px); z-index:3 }
+    .stat{ background:#ffffff10; padding:8px 12px; border-radius:12px; border:1px solid #ffffff1a; font-size:13px }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar{ height:12px; width:10px }
+    ::-webkit-scrollbar-thumb{ background:#2a2f4a; border-radius:8px }
+  </style>
+</head>
+<body>
+  <canvas id="fx"></canvas>
+  <header class="shimmer">
+    <h1>Deals CRM Kanban <span class="badge">Live</span></h1>
+    <div class="toolbar">
+      <input id="search" class="input" placeholder="Search deals by title, owner…" />
+      <select id="ownerFilter" class="input">
+        <option value="">All owners</option>
+      </select>
+    </div>
+    <div class="controls">
+      <button id="addBtn" title="Add deal">+ Add Deal</button>
+      <button id="clearBtn" class="btn-ghost" title="Reset demo data">Reset</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="board" id="board" aria-label="Deals board">
+      <!-- Columns will be injected -->
+    </section>
+  </main>
+
+  <div class="toasts" id="toasts" aria-live="polite" aria-atomic="true"></div>
+
+  <dialog id="dealModal">
+    <header>
+      <h3 id="modalTitle">Add Deal</h3>
+    </header>
+    <div class="modal">
+      <form id="dealForm">
+        <input type="hidden" name="id" />
+        <div>
+          <label>Title</label>
+          <input name="title" placeholder="e.g., ACME Subscription" required />
+        </div>
+        <div>
+          <label>Owner</label>
+          <input name="owner" placeholder="Rep name" required />
+        </div>
+        <div>
+          <label>Value (USD)</label>
+          <input name="value" type="number" min="0" step="1" placeholder="5000" required />
+        </div>
+        <div>
+          <label>Stage</label>
+          <select name="stage">
+            <option>Prospect</option>
+            <option>Qualified</option>
+            <option>Proposal</option>
+            <option>Won</option>
+            <option>Lost</option>
+          </select>
+        </div>
+        <div>
+          <label>Due date</label>
+          <input name="due" type="date" />
+        </div>
+        <div>
+          <label>Created</label>
+          <input name="createdAt" type="date" />
+        </div>
+        <textarea name="notes" placeholder="Notes, next steps…"></textarea>
+        <div class="footer">
+          <div>
+            <button type="button" class="btn-ghost" id="cancelModal">Cancel</button>
+          </div>
+          <div style="display:flex; gap:8px">
+            <button type="button" class="btn-danger" id="deleteDeal" hidden>Delete</button>
+            <button type="submit">Save Deal</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <footer class="footerbar" id="footerbar">
+    <div class="stat" id="statTotal">Total: 0</div>
+    <div class="stat" id="statWon">Won: $0</div>
+    <div class="stat" id="statPipe">Pipeline: $0</div>
+  </footer>
+
+  <script>
+    /*************************
+     * Data + Local Storage  *
+     *************************/
+    const STAGES = ["Prospect","Qualified","Proposal","Won","Lost"];
+    const store = {
+      key: 'deals-crm-v1',
+      load(){
+        const raw = localStorage.getItem(this.key);
+        if(!raw){
+          const demo = [
+            {id: id(), title:"Acme Co – Starter", owner:"Aarav", value:3000, stage:"Prospect", due: plusDays(10), createdAt: today(), notes:"Cold outreach via LinkedIn."},
+            {id: id(), title:"Globex – Enterprise", owner:"Zara", value:25000, stage:"Qualified", due: plusDays(20), createdAt: today(), notes:"Needs SOC2"},
+            {id: id(), title:"Soylent – Pilot", owner:"Liam", value:8000, stage:"Proposal", due: plusDays(7), createdAt: today(), notes:"Send revised pricing."},
+            {id: id(), title:"Initech – Renewal", owner:"Priya", value:12000, stage:"Won", due: plusDays(2), createdAt: today(), notes:"Signed 2-year."},
+            {id: id(), title:"Umbrella – POC", owner:"Maya", value:5000, stage:"Lost", due: plusDays(1), createdAt: today(), notes:"Chose competitor."}
+          ];
+          localStorage.setItem(this.key, JSON.stringify(demo));
+          return demo;
+        }
+        try{ return JSON.parse(raw) }catch{ return [] }
+      },
+      save(list){ localStorage.setItem(this.key, JSON.stringify(list)); }
+    };
+
+    let deals = store.load();
+
+    /*********************
+     * UI Construction   *
+     *********************/
+    const board = document.getElementById('board');
+    const toasts = document.getElementById('toasts');
+    const ownerFilter = document.getElementById('ownerFilter');
+    const search = document.getElementById('search');
+
+    function buildBoard(){
+      board.innerHTML = '';
+      STAGES.forEach(stage => {
+        const col = document.createElement('section');
+        col.className = 'column';
+        col.dataset.stage = stage;
+        col.innerHTML = `
+          <h2>${stage} <span class="count" id="count-${stage}">0</span></h2>
+          <div class="dropzone" role="list" aria-label="${stage} deals"></div>
+        `;
+        const dz = col.querySelector('.dropzone');
+        dz.addEventListener('dragover', e=>{ e.preventDefault(); dz.classList.add('dragover'); });
+        dz.addEventListener('dragleave', ()=> dz.classList.remove('dragover'));
+        dz.addEventListener('drop', e=>{
+          e.preventDefault(); dz.classList.remove('dragover');
+          const id = e.dataTransfer.getData('text/plain');
+          moveDeal(id, stage);
+        });
+        board.appendChild(col);
+      });
+      render();
+    }
+
+    function render(){
+      // filters
+      const q = search.value.trim().toLowerCase();
+      const ow = ownerFilter.value;
+      const counts = Object.fromEntries(STAGES.map(s=>[s,0]));
+
+      // reset columns
+      document.querySelectorAll('.dropzone').forEach(dz=> dz.innerHTML = '');
+
+      // populate owners list
+      const owners = [...new Set(deals.map(d=>d.owner))].sort();
+      ownerFilter.innerHTML = `<option value="">All owners</option>` + owners.map(o=>`<option ${ow===o? 'selected':''}>${o}</option>`).join('');
+
+      deals.forEach(d=>{
+        if(ow && d.owner!==ow) return;
+        if(q && !(d.title.toLowerCase().includes(q) || d.owner.toLowerCase().includes(q))) return;
+        const card = dealCard(d);
+        const dz = document.querySelector(`.column[data-stage="${d.stage}"] .dropzone`);
+        if(dz){ dz.appendChild(card); counts[d.stage]++; }
+      });
+
+      // update counts & stats
+      STAGES.forEach(s=> document.getElementById(`count-${s}`).textContent = counts[s]||0);
+      updateStats();
+    }
+
+    function dealCard(d){
+      const el = document.createElement('article');
+      el.className = 'card'; el.draggable = true; el.setAttribute('role','listitem');
+      el.dataset.id = d.id;
+      el.innerHTML = `
+        <div class="actions">
+          <button class="icon-btn" title="Edit" data-act="edit">✏️</button>
+          <button class="icon-btn" title="Delete" data-act="del">🗑️</button>
+        </div>
+        <div class="title">${escapeHtml(d.title)}</div>
+        <div class="meta">
+          <span class="chip">👤 ${escapeHtml(d.owner)}</span>
+          <span class="chip value">$${Number(d.value).toLocaleString()}</span>
+          ${d.due ? `<span class="chip">📅 ${d.due}</span>`:''}
+        </div>
+      `;
+      el.addEventListener('dragstart', e=>{
+        e.dataTransfer.setData('text/plain', d.id);
+      });
+      el.addEventListener('click', e=>{
+        const btn = e.target.closest('button');
+        if(!btn) return;
+        if(btn.dataset.act==='edit') openModal(d);
+        if(btn.dataset.act==='del') delDeal(d.id);
+      })
+      return el;
+    }
+
+    /*********************
+     * Stats + Footer    *
+     *********************/
+    function updateStats(){
+      const total = deals.length;
+      const won = deals.filter(d=>d.stage==='Won').reduce((a,c)=>a+Number(c.value||0),0);
+      const pipe = deals.filter(d=> d.stage!=='Won' && d.stage!=='Lost').reduce((a,c)=>a+Number(c.value||0),0);
+      document.getElementById('statTotal').textContent = `Total: ${total}`;
+      document.getElementById('statWon').textContent = `Won: $${won.toLocaleString()}`;
+      document.getElementById('statPipe').textContent = `Pipeline: $${pipe.toLocaleString()}`;
+    }
+
+    /*********************
+     * Modal + CRUD       *
+     *********************/
+    const dealModal = document.getElementById('dealModal');
+    const dealForm = document.getElementById('dealForm');
+    const modalTitle = document.getElementById('modalTitle');
+    const deleteBtn = document.getElementById('deleteDeal');
+
+    document.getElementById('addBtn').addEventListener('click', ()=> openModal());
+    document.getElementById('cancelModal').addEventListener('click', ()=> dealModal.close());
+
+    function openModal(d){
+      dealForm.reset();
+      deleteBtn.hidden = !d;
+      modalTitle.textContent = d? 'Edit Deal' : 'Add Deal';
+      if(d){
+        for (const [k,v] of Object.entries(d)){
+          if(dealForm[k]) dealForm[k].value = v ?? '';
+        }
+      } else {
+        dealForm.stage.value = 'Prospect';
+        dealForm.createdAt.value = today();
+      }
+      if(!dealModal.open) dealModal.showModal();
+      dealForm.title.focus();
+
+      deleteBtn.onclick = ()=>{
+        delDeal(dealForm.id.value);
+        dealModal.close();
+      };
+    }
+
+    dealForm.addEventListener('submit', e=>{
+      e.preventDefault();
+      const form = new FormData(dealForm);
+      const data = Object.fromEntries(form.entries());
+      // validation
+      if(!data.title || !data.owner){
+        toast('Please fill Title and Owner', 'error');
+        failFX();
+        return;
+      }
+      data.value = Number(data.value||0);
+      data.id = data.id || id();
+      data.createdAt = data.createdAt || today();
+
+      const existing = deals.findIndex(x=>x.id===data.id);
+      if(existing>=0){
+        deals[existing] = {...deals[existing], ...data};
+        toast('Deal updated ✔', 'success');
+      } else {
+        deals.push(data);
+        toast('Deal added ✔', 'success');
+      }
+      store.save(deals);
+      render();
+      if(data.stage==='Won') successFX();
+      if(data.stage==='Lost') failFX();
+      dealModal.close();
+    });
+
+    function delDeal(idv){
+      const d = deals.find(x=>x.id===idv);
+      if(!d) return;
+      confirmBox(`Delete "${d.title}"?`, ()=>{
+        deals = deals.filter(x=>x.id!==idv);
+        store.save(deals);
+        toast('Deal deleted 🗑️');
+        render();
+      });
+    }
+
+    function moveDeal(idv, stage){
+      const d = deals.find(x=>x.id===idv);
+      if(!d) return;
+      if(d.stage===stage) return;
+      d.stage = stage;
+      store.save(deals);
+      render();
+      if(stage==='Won') { toast('🎉 Deal Won!', 'success'); successFX(); }
+      if(stage==='Lost') { toast('Deal marked Lost', 'error'); failFX(true); }
+    }
+
+    /*********************
+     * Filters & Reset    *
+     *********************/
+    search.addEventListener('input', render);
+    ownerFilter.addEventListener('change', render);
+
+    document.getElementById('clearBtn').addEventListener('click', ()=>{
+      confirmBox('Reset to demo data?', ()=>{
+        localStorage.removeItem(store.key);
+        deals = store.load();
+        render();
+        toast('Demo data reloaded');
+      })
+    })
+
+    /*********************
+     * Toasts + Confirm  *
+     *********************/
+    function toast(msg, type='info'){
+      const el = document.createElement('div');
+      el.className = `toast ${type==='success'?'success':''} ${type==='error'?'error':''}`;
+      el.textContent = msg;
+      toasts.appendChild(el);
+      setTimeout(()=>{
+        el.style.opacity = .0;
+        setTimeout(()=> el.remove(), 500);
+      }, 2000);
+    }
+
+    function confirmBox(message, onYes){
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.innerHTML = `${message} <div style="display:flex; gap:8px; margin-left:10px"> <button class="btn-ghost" id="no">Cancel</button> <button class="btn" id="yes">Yes</button> </div>`
+      toasts.appendChild(el);
+      el.querySelector('#no').onclick = ()=> el.remove();
+      el.querySelector('#yes').onclick = ()=>{ el.remove(); onYes(); };
+    }
+
+    /*********************
+     * Effects + Sounds  *
+     *********************/
+    const fx = document.getElementById('fx');
+    const ctx = fx.getContext('2d');
+    let particles=[]; let raf;
+    function resize(){ fx.width = innerWidth; fx.height = innerHeight }
+    addEventListener('resize', resize); resize();
+
+    function successFX(){
+      ring();
+      confetti(centerX(), 120);
+    }
+    function failFX(shakeBoard){
+      buzz();
+      if(shakeBoard){ document.body.classList.add('shake'); setTimeout(()=> document.body.classList.remove('shake'), 380); }
+    }
+
+    function centerX(){ return innerWidth/2 }
+
+    function confetti(x, count=80){
+      for(let i=0;i<count;i++){
+        particles.push({
+          x, y: 40, vx:(Math.random()-0.5)*6, vy: Math.random()*-2, g: 0.25+Math.random()*0.15,
+          life: 120+Math.random()*60, size: 3+Math.random()*3, hue: Math.floor(Math.random()*360)
+        })
+      }
+      if(!raf) animate();
+    }
+
+    function animate(){
+      raf = requestAnimationFrame(animate);
+      ctx.clearRect(0,0,fx.width,fx.height);
+      particles = particles.filter(p=> p.life>0);
+      for(const p of particles){
+        p.life--; p.vy += p.g; p.x += p.vx; p.y += p.vy;
+        ctx.fillStyle = `hsl(${p.hue} 90% 60%)`;
+        ctx.fillRect(p.x, p.y, p.size, p.size);
+      }
+      if(particles.length===0){ cancelAnimationFrame(raf); raf=null; }
+    }
+
+    // Simple WebAudio tones for bells/rings
+    let audioCtx;
+    function ac(){ return audioCtx || (audioCtx = new (window.AudioContext||window.webkitAudioContext)()); }
+
+    function ring(){ // pleasant triad arpeggio
+      const t = ac().currentTime + 0.02; const base=880; // A5
+      [1, 1.25, 1.5, 2].forEach((m,i)=> beep(base*m, t + i*0.09, 0.12));
+    }
+    function buzz(){ // short low buzz for failure
+      const t = ac().currentTime + 0.02; const o = ac().createOscillator(); const g = ac().createGain();
+      o.type='square'; o.frequency.value=140; g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.3, t+0.01); g.gain.exponentialRampToValueAtTime(0.0001, t+0.25);
+      o.connect(g).connect(ac().destination); o.start(t); o.stop(t+0.26);
+    }
+    function beep(freq, start, dur){
+      const o = ac().createOscillator(); const g = ac().createGain();
+      o.type='sine'; o.frequency.value=freq; g.gain.setValueAtTime(0.0001, start);
+      g.gain.exponentialRampToValueAtTime(0.25, start+0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, start+dur);
+      o.connect(g).connect(ac().destination); o.start(start); o.stop(start+dur+0.02);
+    }
+
+    /*********************
+     * Helpers           *
+     *********************/
+    function id(){ return Math.random().toString(36).slice(2,9) }
+    function today(){ const d=new Date(); return d.toISOString().slice(0,10) }
+    function plusDays(n){ const d=new Date(Date.now()+n*86400000); return d.toISOString().slice(0,10) }
+    function escapeHtml(s){ return s.replace(/[&<>"']/g, c=> ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c])) }
+
+    // Initialize
+    buildBoard();
+
+  </script>
+</body>
+</html>
